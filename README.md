@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Gesti
 
-## Getting Started
+Gestión de negocios: ventas, compras, inventario, cuentas por cobrar e IVA. Next.js + TypeScript, Supabase (Postgres, Auth, Storage) y Vercel.
 
-First, run the development server:
+## Correr en local
 
 ```bash
+cp .env.example .env.local   # URL y clave publicable de Supabase
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Estructura
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Carpeta | Contenido |
+|---|---|
+| `app/(app)` | Una carpeta por módulo |
+| `components` | Interfaz compartida, sesión y contexto del negocio |
+| `lib/api.ts` | Único punto de acceso a la base |
+| `lib/import.ts` | Lectura, mapeo y validación de CSV/XLSX |
+| `supabase/migrations` | Esquema, permisos, funciones y métricas |
+| `supabase/tests` | Pruebas de cálculos y aislamiento entre negocios |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Reglas de negocio
 
-## Learn More
+- La moneda base es el bolívar. Cada operación guarda la tasa con la que se registró.
+- **Contado**: los pagos deben sumar el total; se puede dividir entre varios métodos. **Crédito**: descuenta la inicial y crea la cuenta por cobrar.
+- **IVA** = IVA de ventas − IVA de compras, en bolívares. Las compras exoneradas aportan 0.
+- **Ganancia bruta** = ventas sin IVA − costo de lo vendido. Las ventas importadas no suman ganancia (no se conoce su costo) y los conceptos fuera de inventario se toman con costo 0.
+- Una compra con productos sube el stock y reemplaza el precio de costo.
+- Las ventas y compras no se borran: se anulan y el stock se revierte.
+- Recordatorios: al marcar "Ya lo envié", la próxima fecha es hoy + frecuencia. El envío por WhatsApp es manual.
 
-To learn more about Next.js, take a look at the following resources:
+## Seguridad y auditoría
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Todas las tablas tienen `created_at`, `updated_at`, `created_by` y `updated_by`, completadas por un trigger que ignora lo que mande el cliente.
+- RLS separa los negocios. Ventas, compras, cobros y stock solo se escriben mediante funciones que verifican pertenencia.
+- Las facturas van a un bucket privado limitado a 2 MB y a JPG, PNG o PDF.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Pruebas de la base
 
-## Deploy on Vercel
+En una base Supabase local (`supabase start`), nunca en producción:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/core.sql
+```
