@@ -2,14 +2,15 @@
 import { useState } from "react";
 import { useApp } from "@/components/app-context";
 import { ContactForm } from "@/components/contact-form";
+import { newPay, PaymentEditor } from "@/components/payments";
 import { AuditLine, Empty, Field, FormModal, Head, Hero, Modal, Num, Picker, Seg, Sheet, Status, useData, useMore, useSubmit } from "@/components/ui";
 import { useQueryFlag } from "@/components/use-query-flag";
 import { api, INVOICE_ACCEPT, invoiceError } from "@/lib/api";
-import { addDays, bs, cur, date, downloadCsv, dueLabel, METHOD_LABEL, monthRange, num, round2, searchable, units } from "@/lib/format";
-import type { Method, Purchase } from "@/lib/types";
+import { addDays, bs, cur, date, downloadCsv, dueLabel, monthRange, num, round2, searchable, units } from "@/lib/format";
+import { METHOD_LABEL, methodsFor } from "@/lib/payment-methods";
+import type { Purchase } from "@/lib/types";
 
 const COPY = "var(--yellow)";
-const methodsFor = (code: string): Method[] => (code === "VES" ? ["transfer", "mobile", "cash", "card"] : ["foreign", "transfer", "mobile", "cash", "card"]);
 
 export default function Compras() {
   const { business, today } = useApp();
@@ -145,14 +146,14 @@ function PurchaseDetail({ p, onClose, onChanged, onAttached }: { p: Purchase; on
   const { business, today, currencies, refresh, toast } = useApp();
   const foreign = p.currency_code !== "VES";
   const pending = !p.voided && p.balance > 0;
-  const [amount, setAmount] = useState(String(p.balance));
   const [day, setDay] = useState(today);
-  const [method, setMethod] = useState<Method>(methodsFor(p.currency_code)[0]);
-  const [rate, setRate] = useState(String(currencies.find((c) => c.code === p.currency_code)?.rate ?? p.exchange_rate));
-  const [ref, setRef] = useState("");
+  const [pays, setPays] = useState(() => [newPay({
+    amount: String(p.balance),
+    ...(foreign ? { method: "foreign", currency: p.currency_code, rate: String(currencies.find((c) => c.code === p.currency_code)?.rate ?? p.exchange_rate) } : { method: "transfer" }),
+  })]);
   const [file, setFile] = useState<File | null>(null);
   const act = useSubmit();
-  const pay = () => act.run(async () => { await api.payPurchase(p.id, day, method, Number(amount), foreign ? Number(rate) : null, ref); toast("Pago registrado"); refresh(); onChanged(); });
+  const pay = () => act.run(async () => { const [r] = pays; await api.payPurchase(p.id, day, r.method, Number(r.amount), foreign ? Number(r.rate) : null, r.reference); toast("Pago registrado"); refresh(); onChanged(); });
   const voidIt = () => window.confirm(`¿Anular la compra #${p.number}? Se descuenta del inventario lo que había ingresado y no se puede deshacer.`) && act.run(async () => { await api.voidPurchase(p.id); toast("Compra anulada"); refresh(); onChanged(); });
   const view = () => {
     const w = window.open("", "_blank"); // Se abre antes de esperar la URL para que el navegador no lo bloquee.
@@ -168,13 +169,10 @@ function PurchaseDetail({ p, onClose, onChanged, onAttached }: { p: Purchase; on
         {p.notes && <p>Notas: {p.notes}</p>}
         {p.invoice_path ? <button type="button" className="link" onClick={view}>Ver factura adjunta</button> : !p.voided && (
           <div className="row" style={{ alignItems: "end" }}><FileInput onFile={setFile} /><button type="button" className="btn sm" disabled={!file || act.busy} onClick={() => act.run(async () => { await api.attachInvoice(p.id, await api.uploadInvoice(business.id, file!)); toast("Factura adjuntada"); onAttached(); })}>Adjuntar</button></div>)}
-        {pending && <><h3>Registrar pago</h3><div className="grid">
-          <Field label={`Monto en ${foreign ? p.currency_code : "Bs"}`}><Num required min="0.01" max={p.balance} value={amount} onChange={setAmount} /></Field>
+        {pending && <><h3>Registrar pago</h3>
+          <PaymentEditor single rows={pays} onChange={setPays} total={p.balance} fill={false} currency={p.currency_code} />
           <Field label="Fecha"><input type="date" required value={day} onChange={(e) => setDay(e.target.value)} /></Field>
-          <Field label="Método"><select value={method} onChange={(e) => setMethod(e.target.value as Method)}>{methodsFor(p.currency_code).map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}</select></Field>
-          {foreign && <Field label="Tasa de hoy (Bs)" hint={`= ${bs(round2((Number(amount) || 0) * (Number(rate) || 0)))}`}><Num required min="0.000001" value={rate} onChange={setRate} /></Field>}
-          <Field label="Referencia"><input value={ref} placeholder="Opcional" onChange={(e) => setRef(e.target.value)} /></Field>
-        </div></>}
+        </>}
         <AuditLine of={p} />
         {act.error && <div className="notice bad" role="alert">{act.error}</div>}
         {!p.voided && <div className="dlg-foot"><button type="button" className="btn danger" disabled={act.busy} onClick={voidIt}>Anular compra</button>{pending && <button className="btn primary" disabled={act.busy}>Registrar pago</button>}</div>}

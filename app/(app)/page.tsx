@@ -7,7 +7,8 @@ import { Icon, type IconName } from "@/components/icons";
 import { SendReminder } from "@/components/reminder";
 import { Head, Seg, Status, useData } from "@/components/ui";
 import { api } from "@/lib/api";
-import { addDays, bs, cur, date, dueLabel, METHOD_LABEL, monthName, monthRange, num, units } from "@/lib/format";
+import { addDays, bs, cur, date, dueLabel, monthName, monthRange, num, units } from "@/lib/format";
+import { METHOD_LABEL } from "@/lib/payment-methods";
 import type { Summary } from "@/lib/types";
 
 type Period = "day" | "month" | "year";

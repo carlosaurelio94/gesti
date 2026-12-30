@@ -1,30 +1,27 @@
 import Papa from "papaparse";
+import { CONTACT_FIELDS, type ContactField, CUSTOMER_FIELDS, SUPPLIER_FIELDS } from "./contact-fields";
+import { matchMethod } from "./payment-methods";
 
 type Kind = "text" | "number" | "date" | "bool" | "method" | "saleType";
 export type Field = { key: string; label: string; kind: Kind; required?: boolean; aliases: string[]; sample: string };
 export type Entity = { id: string; label: string; hint: string; fields: Field[] };
 
 const f = (key: string, label: string, kind: Kind, sample: string, aliases: string[] = [], required = false): Field => ({ key, label, kind, sample, aliases, required });
-const contact = [
-  f("phone", "Teléfono", "text", "0414-1234567", ["tlf", "telf", "celular", "movil", "whatsapp", "phone"]),
-  f("email", "Correo", "text", "maria@correo.com", ["email", "e-mail", "mail", "correo electronico"]),
-  f("address", "Dirección", "text", "Av. Bolívar, Valencia", ["domicilio", "address"]),
-];
-const idNumber = (required = false) => f("id_number", "Cédula o RIF", "text", "V-12345678", ["cedula", "rif", "ci", "documento", "identificacion"], required);
+const contact = ({ key, label, sample, aliases, required = false }: ContactField, override: Partial<Field> = {}): Field => ({ key, label, kind: "text", sample, aliases, required, ...override });
+const { id_number: idNumber, name: customerName, phone, email, address } = CUSTOMER_FIELDS;
 
 export const ENTITIES: Entity[] = [
   { id: "customers", label: "Clientes", hint: "Si la cédula ya existe, se actualizan sus datos.",
-    fields: [f("name", "Nombre", "text", "María Pérez", ["cliente", "razon social", "nombre y apellido", "name"], true), idNumber(), ...contact] },
+    fields: CONTACT_FIELDS.customers.map((x) => contact(x)) },
   { id: "suppliers", label: "Proveedores", hint: "Si el RIF ya existe, se actualizan sus datos.",
-    fields: [f("name", "Nombre", "text", "Distribuidora Andina", ["proveedor", "razon social", "name"], true), f("tax_id", "RIF", "text", "J-12345678-9", ["cedula o rif", "documento"]), ...contact,
-      f("bank_name", "Banco", "text", "Banesco"), f("bank_account", "Cuenta", "text", "0134-0000-00-0000000000", ["numero de cuenta", "nro cuenta", "cuenta bancaria"]), f("account_holder", "Titular", "text", "Distribuidora Andina C.A.", ["titular de la cuenta"])] },
+    fields: CONTACT_FIELDS.suppliers.map((x) => contact(x)) },
   { id: "products", label: "Inventario", hint: "Si el código ya existe, se actualiza el producto y su cantidad.",
     fields: [f("code", "Código", "text", "CAF-500", ["cod", "sku", "codigo de barras", "referencia", "code"], true), f("name", "Nombre", "text", "Café molido 500 g", ["producto", "descripcion", "articulo", "name"], true),
       f("entry_date", "Fecha", "date", "15/01/2026", ["fecha de ingreso"]), f("cost_price", "Precio de costo", "number", "450,00", ["costo", "costo unitario", "cost"]),
       f("sale_price", "Precio de venta", "number", "620,00", ["precio", "pvp", "price"]), f("quantity", "Cantidad", "number", "24", ["existencia", "existencias", "stock", "cant"]),
       f("min_stock", "Stock mínimo", "number", "5", ["minimo"]), f("iva_exempt", "Exento de IVA", "bool", "no", ["exento", "exonerado"])] },
   { id: "receivables", label: "Cuentas por cobrar", hint: "Crea el cliente si no existe. El monto es el saldo que te deben hoy.",
-    fields: [idNumber(true), f("customer_name", "Nombre", "text", "María Pérez", ["cliente", "deudor"]), ...contact,
+    fields: [contact(idNumber, { required: true }), contact(customerName, { key: "customer_name", aliases: ["cliente", "deudor"], required: false }), contact(phone), contact(email), contact(address),
       f("amount", "Monto", "number", "1.250,00", ["saldo", "deuda", "monto adeudado", "total"], true), f("description", "Descripción", "text", "Factura 0123", ["concepto", "detalle", "factura"]),
       f("issue_date", "Fecha", "date", "15/01/2026", ["fecha de emision", "emision"], true), f("due_date", "Vencimiento", "date", "15/02/2026", ["fecha de vencimiento", "vence"]),
       f("next_reminder_date", "Fecha de recordatorio", "date", "10/02/2026", ["recordatorio"]), f("reminder_frequency_days", "Frecuencia en días", "number", "15", ["frecuencia"])] },
@@ -33,10 +30,10 @@ export const ENTITIES: Entity[] = [
       f("type", "Tipo", "saleType", "contado", ["condicion", "tipo de venta"]), f("method", "Método de pago", "method", "pago móvil", ["metodo", "forma de pago", "pago"]),
       f("iva", "IVA", "number", "160,00", ["impuesto", "monto iva"]), f("iva_exempt", "Exento de IVA", "bool", "no", ["exento"]),
       f("external_ref", "Número", "text", "0001", ["factura", "nro factura", "numero de factura", "nro"]), f("description", "Descripción", "text", "Venta de mostrador", ["concepto", "detalle", "producto"]),
-      idNumber(), f("customer_name", "Cliente", "text", "María Pérez", ["nombre", "nombre del cliente"]),
+      contact(idNumber), contact(customerName, { key: "customer_name", label: "Cliente", aliases: ["nombre", "nombre del cliente"], required: false }),
       f("currency_code", "Moneda", "text", "USD", ["divisa"]), f("exchange_rate", "Tasa de cambio", "number", "", ["tasa"])] },
   { id: "purchases", label: "Compras", hint: "Crea el proveedor si no existe. Quedan pendientes de pago salvo que indiques cómo se pagaron.",
-    fields: [f("tax_id", "RIF", "text", "J-12345678-9", ["rif proveedor", "rif del proveedor"], true), f("supplier_name", "Proveedor", "text", "Distribuidora Andina", ["nombre", "razon social"]),
+    fields: [contact(SUPPLIER_FIELDS.tax_id, { aliases: ["rif proveedor", "rif del proveedor"], required: true }), contact(SUPPLIER_FIELDS.name, { key: "supplier_name", label: "Proveedor", aliases: ["nombre", "razon social"], required: false }),
       f("invoice_number", "Número de factura", "text", "00451", ["factura", "nro factura", "numero"]), f("issue_date", "Fecha", "date", "15/01/2026", ["fecha de factura", "emision"], true),
       f("due_date", "Vencimiento", "date", "30/01/2026", ["fecha de vencimiento", "fecha de pago", "vence"]), f("subtotal", "Subtotal sin IVA", "number", "1.000,00", ["subtotal", "base imponible", "base", "monto"], true),
       f("iva_exempt", "Exonerado de IVA", "bool", "no", ["exonerado", "exento", "exento de iva"]), f("currency_code", "Moneda", "text", "", ["divisa"]), f("exchange_rate", "Tasa de cambio", "number", "", ["tasa"]),
@@ -113,13 +110,7 @@ function convert(field: Field, v: unknown, decimal: "," | "."): { value?: unknow
       if (s.includes("credito")) return { value: "credit" };
       if (s.includes("contado")) return { value: "cash" };
       return { error: `${field.label}: usa "contado" o "crédito"` };
-    case "method":
-      if (/efectivo/.test(s) && !/dolar|divisa|euro|usd/.test(s)) return { value: "cash" };
-      if (/movil/.test(s)) return { value: "mobile" };
-      if (/punto|tarjeta|debito|pos/.test(s)) return { value: "card" };
-      if (/transfer/.test(s)) return { value: "transfer" };
-      if (/divisa|dolar|usd|euro|extranjera|zelle/.test(s)) return { value: "foreign" };
-      return { error: `${field.label}: no reconozco "${v}"` };
+    case "method": { const m = matchMethod(s); return m ? { value: m } : { error: `${field.label}: no reconozco "${v}"` }; }
     default: return { value: String(v).trim() };
   }
 }

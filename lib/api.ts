@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import type { Method } from "./payment-methods";
 import type * as T from "./types";
 
 type Result = { data: unknown; error: { message: string; code?: string } | null };
@@ -82,7 +83,7 @@ export const api = {
       return (until ? open.lte("due_date", until) : open).order("due_date").order("id");
     }),
   createPurchase: (p: object) => rpc<string>("create_purchase", { p }),
-  payPurchase: (id: string, date: string, method: T.Method, amount: number, rate: number | null, reference: string) =>
+  payPurchase: (id: string, date: string, method: Method, amount: number, rate: number | null, reference: string) =>
     rpc("pay_purchase", { p_purchase: id, p_date: date, p_method: method, p_amount: amount, p_rate: rate, p_reference: reference }),
   voidPurchase: (id: string) => rpc("void_purchase", { p_purchase: id }),
   attachInvoice: (id: string, path: string) => rpc("attach_invoice", { p_purchase: id, p_path: path }),

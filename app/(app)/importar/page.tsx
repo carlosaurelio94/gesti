@@ -4,7 +4,8 @@ import { useApp } from "@/components/app-context";
 import { Field, Head, Sheet, useSubmit } from "@/components/ui";
 import { api } from "@/lib/api";
 import { downloadCsv, units } from "@/lib/format";
-import { autoMap, ENTITIES, parseRows, readFile } from "@/lib/import";
+import { autoMap, ENTITIES, type Field as ImportField, parseRows, readFile } from "@/lib/import";
+import { METHOD_LABEL, type Method } from "@/lib/payment-methods";
 import type { ImportResult } from "@/lib/types";
 
 const CHUNK = 200;
@@ -70,7 +71,7 @@ export default function Importar() {
         <Sheet title={`4. ${units(ok.length)} filas listas${bad.length ? `, ${units(bad.length)} con problemas` : ""}`} actions={<div className="row"><button className="btn" disabled={busy} onClick={reset}>Descartar archivo</button><button className="btn primary" disabled={busy || !ok.length} onClick={send}>{progress !== null ? `Importando ${units(progress)} de ${units(ok.length)}…` : `Importar ${units(ok.length)} filas`}</button></div>}>
           <div className="scroll"><table>
             <thead><tr><th>Fila</th>{entity.fields.filter((f) => map[f.key] >= 0).map((f) => <th key={f.key}>{f.label}</th>)}<th>Revisión</th></tr></thead>
-            <tbody>{[...bad.slice(0, 10), ...ok.slice(0, 10)].map((r) => <tr key={r.line}><td>{r.line}</td>{entity.fields.filter((f) => map[f.key] >= 0).map((f) => <td key={f.key}>{show(r.data[f.key])}</td>)}<td>{r.errors.length ? <span className="bad">{r.errors.join(". ")}</span> : <span className="good">Lista</span>}</td></tr>)}</tbody>
+            <tbody>{[...bad.slice(0, 10), ...ok.slice(0, 10)].map((r) => <tr key={r.line}><td>{r.line}</td>{entity.fields.filter((f) => map[f.key] >= 0).map((f) => <td key={f.key}>{show(f.kind, r.data[f.key])}</td>)}<td>{r.errors.length ? <span className="bad">{r.errors.join(". ")}</span> : <span className="good">Lista</span>}</td></tr>)}</tbody>
           </table></div>
           <p className="muted small" style={{ padding: "12px 20px" }}>Se muestran hasta 10 filas con problemas y 10 listas. Las filas con problemas no se importan.</p>
         </Sheet>
@@ -78,5 +79,6 @@ export default function Importar() {
     </>
   );
 }
-const WORDS: Record<string, string> = { cash: "Contado / efectivo", credit: "Crédito", card: "Punto de venta", mobile: "Pago móvil", foreign: "Moneda extranjera", transfer: "Transferencia" };
-const show = (v: unknown) => (typeof v === "boolean" ? (v ? "Sí" : "No") : typeof v === "number" ? units(v) : WORDS[String(v)] ?? (v as string));
+const show = (kind: ImportField["kind"], v: unknown) =>
+  kind === "method" ? METHOD_LABEL[v as Method] : kind === "saleType" && v ? (v === "credit" ? "Crédito" : "Contado")
+    : typeof v === "boolean" ? (v ? "Sí" : "No") : typeof v === "number" ? units(v) : (v as string);

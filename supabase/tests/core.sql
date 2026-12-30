@@ -40,7 +40,7 @@ begin
   assert public.mark_reminder_sent(r,'2026-12-26') = '2027-01-10', 'frecuencia';
   perform public.collect_receivable(r,'2026-12-27','{"method":"card","amount":40}');
   perform pg_temp.fails(format('select public.collect_receivable(%L,%L,%L)', r,'2026-12-27','{"method":"card","amount":70}'), 'supera el saldo');
-  perform public.collect_receivable(r,'2026-12-28','{"method":"cash","amount":60}');
+  perform public.collect_receivable(r,'2026-12-28','{"method":"transfer","amount":60}');
   assert (select balance = 0 and next_reminder_date is null from public.v_receivables where id = r), 'saldada';
   -- compra USD con stock: 10*2 = 20 + 3.20 IVA, a 100 → IVA 320 Bs
   pu := public.create_purchase(jsonb_build_object('business_id',b,'supplier_id',sup,'invoice_number','F1','issue_date','2026-12-11','due_date','2026-12-30','currency_code','USD','exchange_rate',100,
