@@ -41,7 +41,7 @@ export default function Ajustes() {
             {inv.data?.map((i) => <tr key={i.id}><td>{i.email}</td><td>Invitación pendiente</td><td><div className="actions">{isOwner && <button className="btn sm" onClick={() => team.run(async () => { await api.cancelInvitation(i.id); inv.reload(); })}>Cancelar</button>}</div></td></tr>)}
           </tbody></table>
           {isOwner && <form className="row" style={{ alignItems: "end" }} onSubmit={(e) => { e.preventDefault(); team.run(async () => { await api.invite(business.id, email.trim().toLowerCase()); setEmail(""); inv.reload(); toast("Invitación creada"); }); }}>
-            <Field label="Correo de la persona" hint="Avísale tú: al crear su cuenta con ese correo entra directo a este negocio."><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field><button className="btn" disabled={team.busy} style={{ marginBottom: 24 }}>Invitar</button>
+            <Field label="Correo de la persona" hint="Avísale tú: al entrar a Gesti con ese correo se suma a este negocio, aunque ya tenga otro."><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field><button className="btn" disabled={team.busy} style={{ marginBottom: 24 }}>Invitar</button>
           </form>}
           {team.error && <div className="notice bad" role="alert">{team.error}</div>}
         </div>
