@@ -26,6 +26,7 @@ npm run dev
 
 - La moneda base es el bolívar. Cada operación guarda la tasa con la que se registró.
 - **Contado**: los pagos deben sumar el total; se puede dividir entre varios métodos. **Crédito**: si el cliente paga menos que el total, la diferencia queda "Por cobrar" y crea la cuenta en ese módulo. El tipo se deduce de ese saldo.
+- Una persona puede pertenecer a varios negocios: elige el activo en el menú y se recuerda por dispositivo. Las invitaciones pendientes se aceptan solas al abrir la app o al volver a la pestaña.
 - **IVA** = IVA de ventas − IVA de compras, en bolívares. Las compras exoneradas aportan 0.
 - **Ganancia bruta** = ventas sin IVA − costo de lo vendido. Las ventas importadas no suman ganancia (no se conoce su costo) y los conceptos fuera de inventario se toman con costo 0.
 - Una compra con productos sube el stock y reemplaza el precio de costo.
