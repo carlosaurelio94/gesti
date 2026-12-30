@@ -18,6 +18,8 @@ npm run dev
 | `components` | Interfaz compartida, sesión y contexto del negocio |
 | `app/globals.css` | Sistema visual: colores por módulo (claro y oscuro), tipografía y componentes |
 | `lib/api.ts` | Único punto de acceso a la base |
+| `lib/payment-methods.ts` | Única definición de los métodos de pago |
+| `lib/contact-fields.ts` | Única definición de los campos de clientes y proveedores |
 | `lib/import.ts` | Lectura, mapeo y validación de CSV/XLSX |
 | `supabase/migrations` | Esquema, permisos, funciones y métricas |
 | `supabase/tests` | Pruebas de cálculos y aislamiento entre negocios |

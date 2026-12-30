@@ -1,6 +1,7 @@
+import type { Method } from "./payment-methods";
+
 export type Audit = { created_at: string; updated_at: string; created_by: string | null; updated_by: string | null };
 
-export type Method = "cash" | "card" | "mobile" | "foreign" | "transfer";
 export type SaleType = "cash" | "credit";
 
 export type Business = Audit & {

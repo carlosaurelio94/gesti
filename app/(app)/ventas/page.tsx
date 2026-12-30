@@ -5,8 +5,9 @@ import { useApp } from "@/components/app-context";
 import { payText } from "@/components/payments";
 import { AuditLine, Empty, Head, Hero, Modal, Seg, Sheet, Status, useData, useMore, useSubmit } from "@/components/ui";
 import { api } from "@/lib/api";
-import { bs, date, downloadCsv, METHOD_LABEL, monthName, monthRange, num, SALE_METHODS, searchable, units } from "@/lib/format";
-import type { Method, Sale, SaleType } from "@/lib/types";
+import { bs, date, downloadCsv, monthName, monthRange, num, searchable, units } from "@/lib/format";
+import { METHOD_LABEL, METHODS, type Method } from "@/lib/payment-methods";
+import type { Sale, SaleType } from "@/lib/types";
 
 export default function Ventas() {
   const { business, today } = useApp();
@@ -31,7 +32,7 @@ export default function Ventas() {
           <div className="filters">
             <input type="month" aria-label="Mes" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
             <Seg label="Tipo de venta" value={type} onChange={setType} options={[["all", "Todas"], ["cash", "Contado"], ["credit", "Crédito"]]} />
-            <select aria-label="Método de pago" value={method} onChange={(e) => setMethod(e.target.value as Method)}><option value="">Todos los métodos</option>{SALE_METHODS.map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}</select>
+            <select aria-label="Método de pago" value={method} onChange={(e) => setMethod(e.target.value as Method)}><option value="">Todos los métodos</option>{METHODS.map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}</select>
             <input type="search" placeholder="Buscar por cliente o número" aria-label="Buscar" value={text} onChange={(e) => setText(e.target.value)} />
           </div>
           <button className="btn sm" disabled={!rows.length} onClick={() => downloadCsv(`ventas-${month}`, ["Número", "Fecha", "Tipo", "Cliente", "Métodos", "Base gravada", "Exento", "IVA", "Total", "Anulada"], rows.map((s) => [s.number, date(s.sale_date), s.type === "cash" ? "Contado" : "Crédito", s.customer_name, s.methods.map((m) => METHOD_LABEL[m]).join(", "), s.taxable_base, s.exempt_base, s.iva, s.total, s.voided ? "Sí" : "No"]))}>Exportar CSV</button>

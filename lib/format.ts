@@ -1,10 +1,4 @@
-import type { Method } from "./types";
-
 export const TIME_ZONE = "America/Caracas";
-export const METHOD_LABEL: Record<Method, string> = {
-  cash: "Efectivo", card: "Punto de venta", mobile: "Pago móvil", foreign: "Moneda extranjera", transfer: "Transferencia",
-};
-export const SALE_METHODS: Method[] = ["cash", "card", "mobile", "foreign"];
 
 const money = new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
 const qty = new Intl.NumberFormat("es-VE", { maximumFractionDigits: 3, useGrouping: "always" });

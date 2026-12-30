@@ -6,7 +6,8 @@ import { newPay, PaymentEditor, payText, resolve, toInput } from "@/components/p
 import { FREQUENCIES, FrequencySelect, SendReminder } from "@/components/reminder";
 import { AuditLine, Avatar, Empty, Field, FormModal, Head, Hero, Modal, Num, Picker, Seg, Sheet, Status, useData, useMore, useSubmit, useWide } from "@/components/ui";
 import { api } from "@/lib/api";
-import { bs, date, downloadCsv, dueLabel, METHOD_LABEL, num, round2, SALE_METHODS, searchable } from "@/lib/format";
+import { bs, date, downloadCsv, dueLabel, num, round2, searchable } from "@/lib/format";
+import { METHOD_LABEL } from "@/lib/payment-methods";
 import type { Receivable } from "@/lib/types";
 
 const COPY = "var(--pink)";
@@ -132,7 +133,7 @@ function DebtDetail({ r, onClose, reload }: { r: Receivable; onClose: () => void
           await api.collect(r.id, day, input); setPay([newPay()]); done("Abono registrado"); if (after === 0) onClose();
         }); }}>
           <h3>Registrar abono</h3>
-          <PaymentEditor single rows={pay} onChange={setPay} total={r.balance} fill={false} methods={SALE_METHODS} />
+          <PaymentEditor single rows={pay} onChange={setPay} total={r.balance} fill={false} />
           <Field label="Fecha"><input type="date" required value={day} onChange={(e) => setDay(e.target.value)} /></Field>
           <p className="row between num"><span>Quedaría debiendo</span><b>{bs(after)}</b></p>
           <button className="btn primary big" disabled={act.busy}>Registrar abono</button>
