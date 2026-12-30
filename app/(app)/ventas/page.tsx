@@ -64,7 +64,7 @@ let seq = 0;
 function NewSale({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { business, today, refresh, toast } = useApp();
   const { data, error, reload } = useData(async () => { const [products, customers] = await Promise.all([api.products(business.id), api.customers(business.id)]); return { products, customers }; }, [business.id]);
-  const [type, setType] = useState<SaleType>("cash");
+  const [mode, setMode] = useState<SaleType>("cash");
   const [day, setDay] = useState(today);
   const [customer, setCustomer] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
@@ -81,8 +81,18 @@ function NewSale({ onClose, onSaved }: { onClose: () => void; onSaved: () => voi
   const exempt = round2(lines.filter((l) => l.iva_exempt).reduce((a, l) => a + lineTotal(l), 0));
   const iva = round2((base * business.iva_rate) / 100);
   const total = round2(base + exempt + iva);
-  const resolved = resolve(pays, total, type === "cash");
+  const resolved = resolve(pays, total, mode === "cash");
   const paid = round2(resolved.reduce((a, p) => a + p.base, 0));
+  const pending = round2(total - paid);
+  // Misma tolerancia que la base: un céntimo de la moneda usada.
+  const tolerance = 0.01 * Math.max(1, ...resolved.map((p) => (p.method === "foreign" ? Number(p.rate) || 1 : 1)));
+  // Lo que falta pagar define el tipo: si queda saldo es a crédito y va a Cuentas por cobrar.
+  const type: SaleType = total > 0 ? (pending > tolerance ? "credit" : "cash") : mode;
+  const chooseType = (t: SaleType) => {
+    setMode(t);
+    // Al elegir, la última fila vuelve a quedar libre: contado completa el total, crédito deja el saldo pendiente.
+    setPays(pays.map((p, i) => (i === pays.length - 1 ? { ...p, amount: "" } : p)));
+  };
 
   const addProduct = (id: string) => {
     const p = data!.products.find((x) => x.id === id)!;
@@ -92,7 +102,7 @@ function NewSale({ onClose, onSaved }: { onClose: () => void; onSaved: () => voi
   };
   const save = async () => {
     if (!lines.length) throw new Error("Agrega al menos un producto o servicio.");
-    if (type === "credit" && !customer) throw new Error("Elige el cliente que queda debiendo.");
+    if (type === "credit" && !customer) throw new Error(`Elige el cliente: queda debiendo ${bs(pending)}.`);
     await api.createSale({
       business_id: business.id, type, sale_date: day, customer_id: customer, notes,
       items: lines.map(({ key, stock, ...l }) => ({ ...l, quantity: Number(l.quantity), unit_price: Number(l.unit_price) })),
@@ -105,7 +115,7 @@ function NewSale({ onClose, onSaved }: { onClose: () => void; onSaved: () => voi
   return (
     <>
       <FormModal title="Registrar venta" width={900} submit="Registrar venta" onClose={onClose} onSubmit={save}>
-        <div className="row"><Seg label="Tipo de venta" value={type} onChange={setType} options={[["cash", "Contado"], ["credit", "Crédito"]]} /></div>
+        <div className="row"><Seg label="Tipo de venta" value={type} onChange={chooseType} options={[["cash", "Contado"], ["credit", "Crédito"]]} /></div>
         <div className="grid">
           <Field label="Fecha"><input type="date" required max={today} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
           <div className="field" style={{ gridColumn: "span 2" }}>
@@ -116,7 +126,7 @@ function NewSale({ onClose, onSaved }: { onClose: () => void; onSaved: () => voi
         </div>
         <div className="stack" style={{ gap: 10 }}>
           <h3>Productos</h3>
-          <Picker clearOnPick label="Agregar producto" placeholder="Busca por nombre o código y presiona Enter" onPick={addProduct} options={data.products.map((p) => ({ id: p.id, label: p.name, detail: `${p.code}, quedan ${units(p.quantity)}`, search: p.code }))} />
+          <Picker label="Agregar producto" placeholder="Busca por nombre o código y presiona Enter" onPick={addProduct} options={data.products.map((p) => ({ id: p.id, label: p.name, detail: `${p.code}, quedan ${units(p.quantity)}`, search: p.code }))} />
           {lines.length > 0 && <div className="scroll"><table className="lines">
             <thead><tr><th>Descripción</th><th>Cantidad</th><th>Precio sin IVA</th><th>Exento</th><th className="r">Subtotal</th><th /></tr></thead>
             <tbody>{lines.map((l) => (
@@ -138,9 +148,13 @@ function NewSale({ onClose, onSaved }: { onClose: () => void; onSaved: () => voi
           <div className="grand"><span>Total</span><span>{bs(total)}</span></div>
         </div>
         <div className="stack" style={{ gap: 12 }}>
-          <h3>{type === "cash" ? "Pago" : "Inicial (opcional)"}</h3>
-          <PaymentEditor rows={pays} onChange={setPays} total={total} fill={type === "cash"} />
-          {type === "credit" && <p>Queda debiendo <b className="num">{bs(Math.max(0, round2(total - paid)))}</b></p>}
+          <h3>Pago</h3>
+          <p className="muted small">Si el cliente paga menos que el total, la diferencia pasa a Cuentas por cobrar.</p>
+          <PaymentEditor rows={pays} onChange={setPays} total={total} fill={mode === "cash"} />
+          <div className="totals" aria-live="polite">
+            <div><span>Pagado</span><span>{num(paid)}</span></div>
+            <div className="grand"><span>{pending < -tolerance ? "Pago de más" : "Por cobrar"}</span><span className={type === "credit" || pending < -tolerance ? "bad" : ""}>{bs(Math.abs(pending) <= tolerance ? 0 : Math.abs(pending))}</span></div>
+          </div>
         </div>
         {type === "credit" && <div className="grid">
           <Field label="Vence el"><input type="date" required min={day} value={due} onChange={(e) => { setDue(e.target.value); setRemind(e.target.value); }} /></Field>

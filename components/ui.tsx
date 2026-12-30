@@ -104,18 +104,18 @@ export function AuditLine({ of }: { of: Audit }) {
 }
 
 export type Option = { id: string; label: string; detail?: string; search?: string };
-export function Picker({ options, value, onPick, placeholder, label, clearOnPick }: { options: Option[]; value?: string; onPick: (id: string) => void; placeholder: string; label: string; clearOnPick?: boolean }) {
+export function Picker({ options, value, onPick, placeholder, label }: { options: Option[]; value?: string; onPick: (id: string) => void; placeholder: string; label: string }) {
   const chosen = options.find((o) => o.id === value)?.label ?? "";
   const [text, setText] = useState<string | null>(null);
   const [at, setAt] = useState(0);
   const listId = useId();
   const words = searchable(text ?? "").split(" ").filter(Boolean);
   const found = text === null ? [] : options.filter((o) => { const h = searchable(`${o.label} ${o.search ?? ""}`); return words.every((w) => h.includes(w)); }).slice(0, 40);
-  const pick = (o: Option) => { onPick(o.id); setText(clearOnPick ? "" : null); setAt(0); };
+  const pick = (o: Option) => { onPick(o.id); setText(null); setAt(0); };
   return (
     <div className="picker">
       <input role="combobox" aria-label={label} aria-expanded={found.length > 0} aria-controls={listId} autoComplete="off" placeholder={placeholder}
-        value={text ?? chosen} onFocus={() => setText("")} onBlur={() => setText(null)}
+        value={text ?? chosen} onFocus={() => setText("")} onClick={() => text === null && setText("")} onBlur={() => setText(null)}
         onChange={(e) => { setText(e.target.value); setAt(0); }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); if (text === null) setText(""); else setAt((i) => Math.min(i + 1, found.length - 1)); }
