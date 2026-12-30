@@ -40,8 +40,11 @@ npm run dev
 
 ## Pruebas de la base
 
-En una base Supabase local (`supabase start`), nunca en producción:
+Con Docker corriendo:
 
 ```bash
-psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/core.sql
+npm run test:db              # levanta la base local, aplica migraciones y corre supabase/tests/*.sql
+npm run test:db -- --reset   # igual, pero recrea antes la base local desde cero (borra sus datos)
 ```
+
+Solo usa la base local, nunca producción. GitHub Actions corre estas pruebas y el build en cada PR (`.github/workflows/ci.yml`).

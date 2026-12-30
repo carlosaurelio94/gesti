@@ -1,0 +1,10 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Solo para la base local (desarrollo y pruebas). No está enlazado a producción.
+  "project_id": "gesti",
+  "db": {
+    // Misma versión mayor que producción.
+    "major_version": 17,
+    "seed": { "enabled": false }
+  }
+}
