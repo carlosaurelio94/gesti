@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useApp } from "@/components/app-context";
-import { AuditLine, Empty, Field, FormModal, Head, Modal, Num, Sheet, Status, useData, useMore, useSubmit } from "@/components/ui";
+import { AuditLine, Empty, Field, FormModal, Head, Hero, Num, Sheet, Status, useData, useMore, useSubmit } from "@/components/ui";
+import { useQueryFlag } from "@/components/use-query-flag";
 import { api } from "@/lib/api";
 import { bs, date, dateTime, downloadCsv, num, searchable, units } from "@/lib/format";
 import type { Product } from "@/lib/types";
@@ -16,13 +17,16 @@ export default function Inventario() {
   const [low, setLow] = useState(false);
   const [edit, setEdit] = useState<Product | "new" | null>(null);
   const [stock, setStock] = useState<Product | null>(null);
+  useQueryFlag("nuevo", () => setEdit("new"));
   const { data, error, reload } = useData(() => api.products(business.id), [business.id]);
   const isLow = (p: Product) => p.min_stock > 0 && p.quantity <= p.min_stock;
+  const total = (get: (p: Product) => number) => (data ?? []).reduce((a, p) => a + get(p), 0);
   const rows = (data ?? []).filter((p) => (!low || isLow(p)) && searchable(`${p.code} ${p.name}`).includes(searchable(text)));
   const { shown, more } = useMore(rows);
   return (
     <>
       <Head title="Inventario"><button className="btn primary" onClick={() => setEdit("new")}>Agregar producto</button></Head>
+      {data && data.length > 0 && <Hero copy={COPY} label="Tu mercancía al costo" value={num(total((p) => p.total_cost))} stats={[["Productos", units(data.length)], ["Unidades", units(total((p) => p.quantity))], ["Por reponer", units(data.filter(isLow).length)]]} />}
       <Sheet copy={COPY}>
         <div className="sheet-head">
           <div className="filters"><input type="search" placeholder="Buscar por nombre o código" aria-label="Buscar" value={text} onChange={(e) => setText(e.target.value)} /><label className="check"><input type="checkbox" checked={low} onChange={(e) => setLow(e.target.checked)} /> Solo por reponer</label></div>
@@ -30,9 +34,9 @@ export default function Inventario() {
         </div>
         {!data ? <Status error={error} loading onRetry={reload} /> : !rows.length ? <Empty title={data.length ? "Ningún producto coincide" : "Tu inventario está vacío"}>{!data.length && <>Agrega el primer producto o <Link href="/importar">importa tu lista</Link>.</>}</Empty> : (
           <div className="scroll"><table>
-            <thead><tr><th>Fecha</th><th>Código</th><th>Nombre</th><th className="r">Precio de costo</th><th className="r">Precio de venta</th><th className="r">Cantidad</th><th className="r">Total al costo</th><th /></tr></thead>
-            <tbody>{shown.map((p) => <tr key={p.id}><td>{date(p.entry_date)}</td><td>{p.code}</td><td><button className="link" onClick={() => setEdit(p)}>{p.name}</button>{p.iva_exempt && <span className="muted small"> (exento)</span>}</td><td className="r">{num(p.cost_price)}</td><td className="r">{num(p.sale_price)}</td><td className="r">{units(p.quantity)}{isLow(p) && <> <span className="tag warn">Reponer</span></>}</td><td className="r strong">{num(p.total_cost)}</td><td><div className="actions"><button className="btn sm" onClick={() => setStock(p)}>Stock</button></div></td></tr>)}</tbody>
-            <tfoot><tr><td colSpan={5}>{units(rows.length)} productos</td><td className="r">{units(rows.reduce((a, p) => a + p.quantity, 0))}</td><td className="r">{num(rows.reduce((a, p) => a + p.total_cost, 0))}</td><td /></tr></tfoot>
+            <thead><tr><th>Producto</th><th>Ingreso</th><th className="r">Quedan</th><th className="r">Costo</th><th className="r">Venta sin IVA</th><th className="r">Total al costo</th><th /></tr></thead>
+            <tbody>{shown.map((p) => <tr key={p.id}><td><button className="link" onClick={() => setEdit(p)}>{p.name}</button><div className="muted small">{p.code}{p.iva_exempt && ", exento"}</div></td><td>{date(p.entry_date)}</td><td className="r">{isLow(p) && <><span className="tag warn">Reponer</span> </>}<b>{units(p.quantity)}</b></td><td className="r">{num(p.cost_price)}</td><td className="r">{num(p.sale_price)}</td><td className="r strong">{num(p.total_cost)}</td><td><div className="actions"><button className="btn sm" onClick={() => setStock(p)}>Stock</button></div></td></tr>)}</tbody>
+            <tfoot><tr><td colSpan={2}>{units(rows.length)} productos</td><td className="r">{units(rows.reduce((a, p) => a + p.quantity, 0))}</td><td colSpan={2} /><td className="r">{num(rows.reduce((a, p) => a + p.total_cost, 0))}</td><td /></tr></tfoot>
           </table>{more}</div>
         )}
       </Sheet>

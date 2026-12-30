@@ -1,8 +1,10 @@
 "use client";
 import { useState } from "react";
 import { useApp } from "@/components/app-context";
-import { AuditLine, Field, Head, Num, Sheet, useData, useSubmit } from "@/components/ui";
+import { AuditLine, Avatar, Field, Head, Num, Sheet, useData, useSubmit } from "@/components/ui";
 import { api } from "@/lib/api";
+
+const SAMPLE: Record<string, string> = { nombre: "María", saldo: "1.500,00", vencimiento: "15/01/2027" };
 
 export default function Ajustes() {
   const { business, isOwner, refresh, toast, members, userId } = useApp();
@@ -25,6 +27,7 @@ export default function Ajustes() {
             <Field label="Avisar pagos con anticipación (días)"><Num required max="60" step="1" disabled={!isOwner} value={v.payable_alert_days} onChange={(payable_alert_days) => set({ payable_alert_days })} /></Field>
           </div>
           <Field label="Mensaje de cobro por WhatsApp" hint="Puedes usar {nombre}, {negocio}, {saldo} y {vencimiento}."><textarea required disabled={!isOwner} value={v.reminder_template} onChange={(e) => set({ reminder_template: e.target.value })} /></Field>
+          <div className="stack" style={{ gap: 6 }}><span className="label">Así lo recibe tu cliente</span><div className="bubble">{v.reminder_template.replace(/\{(\w+)\}/g, (m, k) => SAMPLE[k] ?? (k === "negocio" ? v.name : m))}</div></div>
           {form.error && <div className="notice bad" role="alert">{form.error}</div>}
           <AuditLine of={business} />
           {isOwner && <div><button className="btn primary" disabled={form.busy}>Guardar ajustes</button></div>}
@@ -34,7 +37,7 @@ export default function Ajustes() {
         <div className="sheet-body stack">
           <p className="muted">Cada persona entra con su propio correo, así queda registrado quién modificó cada dato.</p>
           <table className="lines"><tbody>
-            {members.map((m) => <tr key={m.user_id}><td>{m.full_name || m.email}{m.full_name && <div className="muted small">{m.email}</div>}</td><td>{m.role === "owner" ? "Dueño" : "Equipo"}</td><td><div className="actions">{isOwner && m.user_id !== userId && <button className="btn sm danger" onClick={() => window.confirm(`¿Quitar el acceso a ${m.email}?`) && team.run(async () => { await api.removeMember(business.id, m.user_id); await refresh(); toast("Acceso quitado"); })}>Quitar acceso</button>}</div></td></tr>)}
+            {members.map((m) => <tr key={m.user_id}><td><div className="who"><Avatar name={m.full_name || m.email} /><div>{m.full_name || m.email}{m.full_name && <div className="muted small">{m.email}</div>}</div></div></td><td>{m.role === "owner" ? "Dueño" : "Equipo"}</td><td><div className="actions">{isOwner && m.user_id !== userId && <button className="btn sm danger" onClick={() => window.confirm(`¿Quitar el acceso a ${m.email}?`) && team.run(async () => { await api.removeMember(business.id, m.user_id); await refresh(); toast("Acceso quitado"); })}>Quitar acceso</button>}</div></td></tr>)}
             {inv.data?.map((i) => <tr key={i.id}><td>{i.email}</td><td>Invitación pendiente</td><td><div className="actions">{isOwner && <button className="btn sm" onClick={() => team.run(async () => { await api.cancelInvitation(i.id); inv.reload(); })}>Cancelar</button>}</div></td></tr>)}
           </tbody></table>
           {isOwner && <form className="row" style={{ alignItems: "end" }} onSubmit={(e) => { e.preventDefault(); team.run(async () => { await api.invite(business.id, email.trim().toLowerCase()); setEmail(""); inv.reload(); toast("Invitación creada"); }); }}>

@@ -35,11 +35,9 @@ export function PaymentEditor({ rows, onChange, total, fill, single, methods = S
     <div className="stack" style={{ gap: 12 }}>
       {done.map((r) => (
         <div className="pay" key={r.key}>
-          <Field label="Método de pago">
-            <select value={r.method} onChange={(e) => (e.target.value === "foreign" ? setCurrency(r.key, currencies[0]?.code ?? "") : set(r.key, { method: e.target.value as Method, currency: "", rate: "" }))}>
-              {methods.map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
-            </select>
-          </Field>
+          <div className="chips" role="group" aria-label="Método de pago">
+            {methods.map((m) => <button type="button" key={m} aria-pressed={r.method === m} onClick={() => m !== r.method && (m === "foreign" ? setCurrency(r.key, currencies[0]?.code ?? "") : set(r.key, { method: m, currency: "", rate: "" }))}>{METHOD_LABEL[m]}</button>)}
+          </div>
           <div className="in">
             {r.method === "foreign" && <>
               <Field label="Moneda"><select required value={r.currency} onChange={(e) => setCurrency(r.key, e.target.value)}>{currencies.map((c) => <option key={c.id}>{c.code}</option>)}</select></Field>
@@ -50,7 +48,7 @@ export function PaymentEditor({ rows, onChange, total, fill, single, methods = S
             </Field>
             {r.method !== "cash" && <Field label="Referencia"><input value={r.reference} placeholder="Opcional" onChange={(e) => set(r.key, { reference: e.target.value })} /></Field>}
           </div>
-          {!single && rows.length > 1 && <button type="button" className="btn danger" onClick={() => onChange(rows.filter((x) => x.key !== r.key))}>Quitar</button>}
+          {!single && rows.length > 1 && <button type="button" className="btn sm danger" onClick={() => onChange(rows.filter((x) => x.key !== r.key))}>Quitar</button>}
         </div>
       ))}
       {!single && <button type="button" className="link" onClick={() => onChange([...done.map(({ value, base, ...r }) => ({ ...r, amount: r.amount || (value ? String(value) : "") })), newPay()])}>Dividir en otro método de pago</button>}

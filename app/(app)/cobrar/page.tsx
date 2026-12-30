@@ -4,7 +4,7 @@ import { useApp } from "@/components/app-context";
 import { ContactForm } from "@/components/contact-form";
 import { newPay, PaymentEditor, payText, resolve, toInput } from "@/components/payments";
 import { FREQUENCIES, FrequencySelect, SendReminder } from "@/components/reminder";
-import { AuditLine, Empty, Field, FormModal, Head, Modal, Num, Picker, Seg, Sheet, Status, useData, useMore, useSubmit } from "@/components/ui";
+import { AuditLine, Avatar, Empty, Field, FormModal, Head, Hero, Modal, Num, Picker, Seg, Sheet, Status, useData, useMore, useSubmit, useWide } from "@/components/ui";
 import { api } from "@/lib/api";
 import { bs, date, downloadCsv, dueLabel, METHOD_LABEL, num, round2, SALE_METHODS, searchable } from "@/lib/format";
 import type { Receivable } from "@/lib/types";
@@ -19,40 +19,48 @@ export default function Cobrar() {
   const [text, setText] = useState("");
   const [creating, setCreating] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const wide = useWide();
   const { data, error, reload } = useData(() => api.receivables(business.id), [business.id]);
   const open = (data ?? []).filter((r) => r.balance > 0);
-  const sum = (l: Receivable[]) => bs(l.reduce((a, r) => a + r.balance, 0));
+  const sum = (l: Receivable[]) => num(l.reduce((a, r) => a + r.balance, 0));
   const isDue = (r: Receivable) => !!r.next_reminder_date && r.next_reminder_date <= today;
   const rows = (view === "paid" ? (data ?? []).filter((r) => r.balance <= 0) : view === "today" ? open.filter(isDue) : open)
     .filter((r) => searchable(`${r.customer_name} ${r.id_number ?? ""} ${r.phone ?? ""} ${r.description}`).includes(searchable(text)));
   const { shown, more } = useMore(rows);
-  const chosen = data?.find((r) => r.id === openId);
+  const groups: [string, (r: Receivable) => boolean][] = view === "paid" ? [["Pagadas", () => true]] : [
+    ["Vencidas", (r) => !!r.due_date && r.due_date < today], ["Vencen hoy", (r) => r.due_date === today], ["Más adelante", (r) => !r.due_date || r.due_date > today],
+  ];
+  const ordered = groups.map(([title, test]) => [title, shown.filter(test)] as const).filter(([, l]) => l.length);
+  // Con ancho suficiente el detalle va al lado del listado; si no hay nadie elegido, muestra al primero.
+  const chosen = rows.find((r) => r.id === openId) ?? (wide ? ordered[0]?.[1][0] : undefined);
+  const detail = chosen && <DebtDetail key={`${chosen.id} ${chosen.next_reminder_date}`} r={chosen} onClose={() => setOpenId(null)} reload={reload} />;
   return (
     <>
       <Head title="Cuentas por cobrar" text="Las ventas a crédito llegan aquí solas."><button className="btn primary" onClick={() => setCreating(true)}>Agregar deuda</button></Head>
-      <Sheet copy={COPY}>
-        {open.length > 0 && <div className="sheet-head row" style={{ gap: 40, justifyContent: "start", paddingBottom: 4 }}>
-          <div><span className="muted">Te deben</span><h2>{sum(open)}</h2></div><div><span className="muted">Vencido</span><h2 className="bad">{sum(open.filter((r) => r.due_date && r.due_date < today))}</h2></div><div><span className="muted">Recordatorios para hoy</span><h2>{open.filter(isDue).length}</h2></div>
-        </div>}
+      {open.length > 0 && <Hero copy={COPY} label="Te deben" value={sum(open)} stats={[
+        ["Vencido", sum(open.filter((r) => r.due_date && r.due_date < today)), open.some((r) => r.due_date && r.due_date < today) ? "bad" : undefined], ["Vence hoy", sum(open.filter((r) => r.due_date === today))], ["Recordatorios para hoy", String(open.filter(isDue).length)],
+      ]} />}
+      <Sheet>
         <div className="sheet-head">
           <div className="filters"><Seg label="Vista" value={view} onChange={setView} options={[["open", "Pendientes"], ["today", "Recordar hoy"], ["paid", "Pagadas"]]} /><input type="search" aria-label="Buscar" placeholder="Buscar deudor, cédula o teléfono" value={text} onChange={(e) => setText(e.target.value)} /></div>
           <button className="btn sm" disabled={!rows.length} onClick={() => downloadCsv("cuentas-por-cobrar", ["Nombre", "Cédula o RIF", "Teléfono", "Correo", "Dirección", "Descripción", "Fecha", "Vencimiento", "Monto", "Saldo", "Próximo recordatorio", "Frecuencia en días"], rows.map((r) => [r.customer_name, r.id_number, r.phone, r.email, r.address, r.description, date(r.issue_date), r.due_date && date(r.due_date), r.amount, r.balance, r.next_reminder_date && date(r.next_reminder_date), r.reminder_frequency_days]))}>Exportar CSV</button>
         </div>
-        {!data ? <Status error={error} loading onRetry={reload} /> : !rows.length ? <Empty title={view === "today" ? "No hay recordatorios para hoy" : view === "paid" ? "Todavía no hay cuentas pagadas" : text ? "Ningún deudor coincide" : "Nadie te debe"} /> : (
-          <div className="scroll"><table>
-            <thead><tr><th>Deudor</th><th>Contacto</th><th>Concepto</th><th>Vence</th><th>Recordatorio</th><th className="r">Saldo Bs</th><th /></tr></thead>
-            <tbody>{shown.map((r) => <tr key={r.id}>
-              <td><button className="link" onClick={() => setOpenId(r.id)}>{r.customer_name}</button><div className="muted small">{r.id_number ?? "Sin cédula"}</div></td>
-              <td>{r.phone ?? "Sin teléfono"}<div className="muted small">{r.email}</div></td><td>{r.description || "Sin detalle"}</td>
-              <td>{date(r.due_date)}{r.balance > 0 && r.due_date && r.due_date <= today && <div className="small bad">{dueLabel(r.due_date, today)}</div>}</td>
-              <td>{r.balance <= 0 ? <span className="tag good">Pagada</span> : r.next_reminder_date ? <>{date(r.next_reminder_date)}<div className="muted small">{freqText(r.reminder_frequency_days)}</div></> : "Sin programar"}</td>
-              <td className="r strong">{num(r.balance)}</td><td>{r.balance > 0 && isDue(r) && <SendReminder item={r} onSent={reload} />}</td>
-            </tr>)}</tbody>
-          </table>{more}</div>
-        )}
+        {!data ? <Status error={error} loading onRetry={reload} /> : !rows.length && <Empty title={view === "today" ? "No hay recordatorios para hoy" : view === "paid" ? "Todavía no hay cuentas pagadas" : text ? "Ningún deudor coincide" : "Nadie te debe"} />}
       </Sheet>
+      {data && rows.length > 0 && <div className="debts">
+        <section className="people" aria-label="Deudores">
+          {ordered.map(([title, list]) => [<h2 key={title}>{title}</h2>, ...list.map((r) => (
+            <button key={r.id} className="person" aria-pressed={wide ? r.id === chosen?.id : undefined} onClick={() => setOpenId(r.id)}>
+              <Avatar name={r.customer_name} copy="var(--pink-wash)" />
+              <span><b>{r.customer_name}</b><span className="small muted">{r.description || "Sin detalle"}</span></span>
+              <span className="num"><b>{num(r.balance > 0 ? r.balance : r.amount)}</b><span className={`small ${r.balance > 0 && r.due_date && r.due_date < today ? "bad" : "muted"}`}>{r.balance <= 0 ? "Pagada" : r.due_date ? dueLabel(r.due_date, today) : "Sin vencimiento"}</span></span>
+            </button>))])}
+          {more}
+        </section>
+        {wide && detail && <aside className="card" aria-label="Detalle de la deuda">{detail}</aside>}
+      </div>}
       {creating && <NewDebt onClose={() => setCreating(false)} onSaved={reload} />}
-      {chosen && <DebtDetail key={chosen.id} r={chosen} onClose={() => setOpenId(null)} reload={reload} />}
+      {!wide && chosen && <Modal title="Detalle de la deuda" copy={COPY} width={560} onClose={() => setOpenId(null)}><div className="dlg-body">{detail}</div></Modal>}
     </>
   );
 }
@@ -100,34 +108,39 @@ function DebtDetail({ r, onClose, reload }: { r: Receivable; onClose: () => void
   const resolved = resolve(pay, r.balance, false);
   const after = Math.max(0, round2(r.balance - resolved[0].base));
   const done = (msg: string) => { reload(); refresh(); toast(msg); };
+  const paidPart = r.amount > 0 ? Math.min(100, Math.round((r.paid_amount / r.amount) * 100)) : 0;
   return (
     <>
-      <Modal title={r.customer_name} copy={COPY} width={740} onClose={onClose}>
-        <div className="dlg-body">
-          <div className="cols">
-            <div className="stack" style={{ gap: 10 }}><h3>Deudor</h3><dl className="dl"><dt>Cédula</dt><dd>{r.id_number ?? "Sin cargar"}</dd><dt>Teléfono</dt><dd>{r.phone ?? "Sin cargar"}</dd><dt>Correo</dt><dd>{r.email ?? "Sin cargar"}</dd><dt>Dirección</dt><dd>{r.address ?? "Sin cargar"}</dd></dl><button className="link small" onClick={() => setEditing(true)}>Editar datos</button></div>
-            <div className="stack" style={{ gap: 10 }}><h3>{r.description || "Deuda"}</h3><dl className="dl"><dt>Fecha</dt><dd>{date(r.issue_date)}</dd><dt>Vence</dt><dd>{date(r.due_date)}</dd><dt>Monto</dt><dd>{bs(r.amount)}</dd><dt>Abonado</dt><dd>{bs(r.paid_amount)}</dd><dt>Saldo</dt><dd className="strong">{bs(r.balance)}</dd></dl></div>
-          </div>
-          {pays.data && pays.data.length > 0 && <div><h3>Abonos</h3>{pays.data.map((p) => <p key={p.id}>{date(p.paid_on)}, {METHOD_LABEL[p.method].toLowerCase()}: {payText(p)}{p.reference && `, ref. ${p.reference}`}</p>)}</div>}
-          {r.balance > 0 && <>
-            <form className="stack" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); act.run(async () => {
-              const input = toInput(resolved)[0];
-              if (!input) throw new Error("Indica el monto del abono.");
-              await api.collect(r.id, day, input); setPay([newPay()]); done("Abono registrado"); if (after === 0) onClose();
-            }); }}>
-              <h3>Registrar abono</h3>
-              <PaymentEditor single rows={pay} onChange={setPay} total={r.balance} fill={false} methods={SALE_METHODS} />
-              <div className="row between" style={{ alignItems: "end" }}><Field label="Fecha"><input type="date" required value={day} onChange={(e) => setDay(e.target.value)} /></Field><span className="num">Quedaría debiendo {bs(after)}</span><button className="btn primary" disabled={act.busy}>Registrar abono</button></div>
-            </form>
-            <form className="stack" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); act.run(async () => { await api.updateReceivable(r.id, { next_reminder_date: next || null, reminder_frequency_days: Number(freq) || null }); done("Recordatorio programado"); }); }}>
-              <h3>Recordatorio por WhatsApp</h3>
-              <div className="row" style={{ alignItems: "end" }}><Field label="Próxima fecha"><input type="date" value={next} onChange={(e) => setNext(e.target.value)} /></Field><div className="field"><span>Repetir</span><FrequencySelect value={freq} onChange={setFreq} /></div><button className="btn" disabled={act.busy}>Programar</button></div>
-            </form>
-          </>}
-          {act.error && <div className="notice bad" role="alert">{act.error}</div>}
-          <AuditLine of={r} />
-        </div>
-      </Modal>
+      <div className="row between" style={{ alignItems: "start" }}>
+        <div><h2>{r.customer_name}</h2><p className="muted">{[r.id_number, r.phone].filter(Boolean).join(", ") || "Sin cédula ni teléfono"}</p></div>
+        <button className="link" onClick={() => setEditing(true)}>Editar datos</button>
+      </div>
+      <div>
+        <div className="row between num"><span>Abonado {num(r.paid_amount)}</span><span>de {num(r.amount)}</span></div>
+        <div className="meter" role="img" aria-label={`Abonado ${paidPart} por ciento`}><i style={{ width: `${paidPart}%` }} /></div>
+        <div className="row between" style={{ alignItems: "baseline" }}><span className="strong">Saldo</span><b className="num" style={{ fontSize: 26, letterSpacing: "-.02em" }}>{bs(r.balance)}</b></div>
+      </div>
+      {r.balance > 0 && <>
+        <form className="remind" onSubmit={(e) => { e.preventDefault(); act.run(async () => { await api.updateReceivable(r.id, { next_reminder_date: next || null, reminder_frequency_days: Number(freq) || null }); done("Recordatorio programado"); }); }}>
+          <div><h3>Recordatorio por WhatsApp</h3><p className="small">{!r.next_reminder_date ? "Sin programar." : `${r.next_reminder_date <= today ? "Toca hoy" : `Programado para el ${date(r.next_reminder_date)}`}. ${r.reminder_frequency_days ? `Se repite: ${freqText(r.reminder_frequency_days).toLowerCase()}.` : "No se repite."}`}</p></div>
+          <SendReminder item={r} onSent={reload} />
+          <details><summary>Cambiar fecha o frecuencia</summary><div className="stack" style={{ gap: 12 }}><Field label="Próxima fecha"><input type="date" value={next} onChange={(e) => setNext(e.target.value)} /></Field><div className="field"><span>Repetir</span><FrequencySelect value={freq} onChange={setFreq} /></div><button className="btn sm" disabled={act.busy}>Programar</button></div></details>
+        </form>
+        <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); act.run(async () => {
+          const input = toInput(resolved)[0];
+          if (!input) throw new Error("Indica el monto del abono.");
+          await api.collect(r.id, day, input); setPay([newPay()]); done("Abono registrado"); if (after === 0) onClose();
+        }); }}>
+          <h3>Registrar abono</h3>
+          <PaymentEditor single rows={pay} onChange={setPay} total={r.balance} fill={false} methods={SALE_METHODS} />
+          <Field label="Fecha"><input type="date" required value={day} onChange={(e) => setDay(e.target.value)} /></Field>
+          <p className="row between num"><span>Quedaría debiendo</span><b>{bs(after)}</b></p>
+          <button className="btn primary big" disabled={act.busy}>Registrar abono</button>
+        </form>
+      </>}
+      {act.error && <div className="notice bad" role="alert">{act.error}</div>}
+      {pays.data && pays.data.length > 0 && <div><h3>Abonos</h3>{pays.data.map((p) => <p key={p.id} className="small">{date(p.paid_on)}, {METHOD_LABEL[p.method].toLowerCase()}: {payText(p)}{p.reference && `, ref. ${p.reference}`}</p>)}</div>}
+      <details><summary>Más datos</summary><dl className="dl"><dt>Concepto</dt><dd>{r.description || "Sin detalle"}</dd><dt>Fecha</dt><dd>{date(r.issue_date)}</dd><dt>Vence</dt><dd>{date(r.due_date)}</dd><dt>Correo</dt><dd>{r.email ?? "Sin cargar"}</dd><dt>Dirección</dt><dd>{r.address ?? "Sin cargar"}</dd></dl><AuditLine of={r} /></details>
       {editing && <EditCustomer id={r.customer_id} onClose={() => setEditing(false)} onSaved={reload} />}
     </>
   );

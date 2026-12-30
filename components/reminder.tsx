@@ -13,8 +13,8 @@ export function SendReminder({ item, onSent }: { item: Receivable; onSent: () =>
   return (
     <>
       <div className="row">
-        {url ? <a className="btn sm primary" href={url} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a> : <span className="small bad">Falta un teléfono válido</span>}
-        <button className="btn sm" disabled={busy} onClick={() => run(async () => {
+        {url ? <a className="btn sm wa" href={url} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a> : <span className="small bad">Falta un teléfono válido</span>}
+        <button type="button" className="btn sm" disabled={busy} onClick={() => run(async () => {
           const next = await api.markReminderSent(item.id, today);
           toast(next ? `Enviado. Próximo recordatorio: ${date(next)}` : "Enviado. No se repite");
           onSent(); await refresh();

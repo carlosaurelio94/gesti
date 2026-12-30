@@ -16,6 +16,7 @@ npm run dev
 |---|---|
 | `app/(app)` | Una carpeta por módulo |
 | `components` | Interfaz compartida, sesión y contexto del negocio |
+| `app/globals.css` | Sistema visual: colores por módulo, tipografía y componentes |
 | `lib/api.ts` | Único punto de acceso a la base |
 | `lib/import.ts` | Lectura, mapeo y validación de CSV/XLSX |
 | `supabase/migrations` | Esquema, permisos, funciones y métricas |

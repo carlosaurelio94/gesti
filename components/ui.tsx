@@ -79,6 +79,33 @@ export function Sheet({ title, copy, actions, children }: { title?: string; copy
   );
 }
 
+type Stat = [label: ReactNode, value: string, tone?: "bad"];
+/** Resumen de color al inicio de un módulo: una cifra principal y las que la explican. */
+export function Hero({ copy, label, unit = "Bs", value, stats, children }: { copy?: string; label: string; unit?: string | null; value: string; stats: Stat[]; children?: ReactNode }) {
+  return (
+    <section className="hero" aria-label={label} style={{ "--copy": copy } as React.CSSProperties}>
+      <div><span>{label}</span><div className="big">{unit && <small>{unit} </small>}{value}</div></div>
+      <div className="hero-side">{stats.map(([l, v, tone], i) => <div key={i}>{l}<b className={tone}>{v}</b></div>)}</div>
+      {children}
+    </section>
+  );
+}
+
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+export const Avatar = ({ name, copy }: { name: string; copy?: string }) => <span className="avatar" aria-hidden="true" style={{ "--copy": copy } as React.CSSProperties}>{initials(name)}</span>;
+
+/** Verdadero cuando hay ancho para mostrar listado y detalle juntos. Solo se usa dentro del shell, ya en el navegador. */
+export function useWide(min = 1161) {
+  const query = `(min-width: ${min}px)`;
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query), on = () => setWide(m.matches);
+    on(); m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, [query]);
+  return wide;
+}
+
 export function Head({ title, text, children }: { title: string; text?: string; children?: ReactNode }) {
   return <header className="head"><div><h1>{title}</h1>{text && <p>{text}</p>}</div><div className="row">{children}</div></header>;
 }

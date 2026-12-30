@@ -7,14 +7,16 @@ import { addDays, num, today as getToday } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 import type { Business, Currency, Member } from "@/lib/types";
 import { AppContext } from "./app-context";
+import { Icon, Logo, type IconName } from "./icons";
 import { RatesModal } from "./rates";
 import { Field, useSubmit } from "./ui";
 
-const NAV: [string, string, string][] = [
-  ["/", "Panel", "#fff"], ["/ventas", "Ventas", "#fff"], ["/compras", "Compras", "var(--yellow)"], ["/inventario", "Inventario", "var(--sky)"],
-  ["/cobrar", "Cuentas por cobrar", "var(--pink)"], ["/iva", "IVA", "var(--mint)"], ["/contactos", "Clientes y proveedores", "#fff"],
-  ["/importar", "Importar datos", "#fff"], ["/ajustes", "Ajustes", "#fff"],
+const NAV: [string, string, string, IconName][] = [
+  ["/", "Panel", "var(--slate)", "home"], ["/ventas", "Ventas", "var(--blue)", "sales"], ["/compras", "Compras", "var(--yellow)", "cart"],
+  ["/inventario", "Inventario", "var(--sky)", "box"], ["/cobrar", "Por cobrar", "var(--pink)", "card"], ["/iva", "IVA", "var(--mint)", "percent"],
+  ["/contactos", "Contactos", "var(--slate)", "people"], ["/importar", "Importar", "var(--slate)", "import"], ["/ajustes", "Ajustes", "var(--slate)", "settings"],
 ];
+const isAt = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
 type Loaded = { userId: string; business: Business; members: Member[]; currencies: Currency[] };
 
@@ -72,26 +74,38 @@ export function AppShell({ children }: { children: ReactNode }) {
     <AppContext.Provider value={{ userId, business, members, currencies, today, memberName, refresh: load, toast, isOwner: members.some((m) => m.user_id === userId && m.role === "owner") }}>
       <div className="shell">
         <aside className={`side ${menu ? "open" : ""}`}>
-          <div className="brand"><span>Gesti<small>{business.name}</small></span><button className="btn sm menu-btn" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? "Cerrar" : "Menú"}</button></div>
+          <Brand detail={business.name} />
           <nav className="nav" aria-label="Módulos">
-            {NAV.map(([href, label, tab]) => (
-              <Link key={href} href={href} aria-current={path === href ? "page" : undefined} style={{ "--tab": tab } as React.CSSProperties}>
-                {label}{counts[href] > 0 && <span className="count" title="Pendientes que requieren atención">{counts[href]}</span>}
+            {NAV.map(([href, label, tab, icon]) => (
+              <Link key={href} href={href} aria-current={isAt(path, href) ? "page" : undefined} onClick={() => setMenu(false)} style={{ "--tab": tab } as React.CSSProperties}>
+                <span className="tile"><Icon name={icon} size={18} /></span><span>{label}</span>{counts[href] > 0 && <span className="count" title="Pendientes que requieren atención">{counts[href]}</span>}
               </Link>
             ))}
           </nav>
           <div className="rates">
-            {currencies.map((c) => <div key={c.id}><span>{c.code}</span><span>{c.rate ? `Bs ${num(c.rate)}` : "Sin tasa"}</span></div>)}
-            <button className="link" onClick={() => setRates(true)}>Actualizar tasas</button>
-            <button className="link" style={{ marginTop: 10 }} onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
+            <span className="muted">Tasas de cambio</span>
+            {currencies.map((c) => <div key={c.id}><span>{c.code}</span><b>{c.rate ? `Bs ${num(c.rate)}` : "Sin tasa"}</b></div>)}
+            <button className="btn sm" onClick={() => setRates(true)}>Actualizar tasas</button>
           </div>
+          <button className="link out" onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
         </aside>
         <main>{children}</main>
+        <nav className="tabbar" aria-label="Accesos principales">
+          <Link href="/" aria-current={!menu && path === "/" ? "page" : undefined} onClick={() => setMenu(false)}><Icon name="home" />Panel</Link>
+          <Link href="/ventas" aria-current={!menu && isAt(path, "/ventas") ? "page" : undefined} onClick={() => setMenu(false)}><Icon name="sales" />Ventas</Link>
+          <Link className="add" href="/ventas/nueva" aria-label="Registrar venta" onClick={() => setMenu(false)}><Icon name="plus" size={28} /></Link>
+          <Link href="/cobrar" aria-current={!menu && isAt(path, "/cobrar") ? "page" : undefined} onClick={() => setMenu(false)}><Icon name="card" />Cobrar{counts["/cobrar"] > 0 && <span className="count">{counts["/cobrar"]}</span>}</Link>
+          <button aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="menu" />{menu ? "Cerrar" : "Más"}</button>
+        </nav>
       </div>
       {rates && <RatesModal onClose={() => setRates(false)} />}
       {msg && <div className="toast" role="status">{msg}</div>}
     </AppContext.Provider>
   );
+}
+
+export function Brand({ detail }: { detail?: string }) {
+  return <div className="brand"><Logo /><div><b>Gesti</b>{detail && <small>{detail}</small>}</div></div>;
 }
 
 function NewBusiness({ onDone }: { onDone: () => Promise<void> }) {
@@ -101,6 +115,7 @@ function NewBusiness({ onDone }: { onDone: () => Promise<void> }) {
   return (
     <div className="auth">
       <form className="auth-card" onSubmit={(e) => { e.preventDefault(); run(async () => { await api.createBusiness(name, person); await onDone(); }); }}>
+        <Brand />
         <h1>Crea tu negocio</h1>
         <Field label="Nombre del negocio"><input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Tu nombre" hint="Aparece en el registro de quién modificó cada dato."><input required value={person} onChange={(e) => setPerson(e.target.value)} /></Field>

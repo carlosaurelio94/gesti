@@ -3,18 +3,17 @@ import Link from "next/link";
 import { useState } from "react";
 import { useApp } from "@/components/app-context";
 import { Bars, SalesChart } from "@/components/charts";
+import { Icon, type IconName } from "@/components/icons";
 import { SendReminder } from "@/components/reminder";
-import { Head, Sheet, Status, useData } from "@/components/ui";
+import { Head, Seg, Status, useData } from "@/components/ui";
 import { api } from "@/lib/api";
-import { addDays, bs, cur, date, dueLabel, METHOD_LABEL, monthRange, num, units } from "@/lib/format";
+import { addDays, bs, cur, date, dueLabel, METHOD_LABEL, monthName, monthRange, num, units } from "@/lib/format";
 import type { Summary } from "@/lib/types";
 
 type Period = "day" | "month" | "year";
-const PERIODS: [Period, string][] = [["day", "Hoy"], ["month", "Mes"], ["year", "Año"]];
-const ROWS: [string, (s: Summary) => number, string?][] = [
-  ["Ventas con IVA", (s) => s.sales_total, "lead"], ["De contado", (s) => s.sales_cash, "sub"], ["A crédito", (s) => s.sales_credit, "sub"],
-  ["Dinero cobrado", (s) => s.collected], ["Compras", (s) => s.purchases_total], ["Pagado a proveedores", (s) => s.paid_out],
-  ["Ganancia bruta sin IVA", (s) => s.gross_profit, "result"], ["IVA (ventas menos compras)", (s) => s.sales_iva - s.purchases_iva],
+const QUICK: [string, string, string, IconName][] = [
+  ["/ventas/nueva", "Registrar venta", "", "addSale"], ["/compras?nuevo=1", "Registrar compra", "var(--yellow)", "cart"],
+  ["/cobrar", "Registrar abono", "var(--pink)", "card"], ["/inventario?nuevo=1", "Agregar producto", "var(--sky)", "box"],
 ];
 
 export default function Panel() {
@@ -24,69 +23,70 @@ export default function Panel() {
   const range: Record<Period, [string, string]> = { day: [today, today], month: monthRange(today.slice(0, 7)), year: [`${year}-01-01`, `${year}-12-31`] };
   const { data, error, reload } = useData(async () => {
     const [day, month, yr, payables, owed, products] = await Promise.all([
-      ...PERIODS.map(([p]) => api.summary(business.id, ...range[p])) as [Promise<Summary>, Promise<Summary>, Promise<Summary>],
+      ...(["day", "month", "year"] as const).map((p) => api.summary(business.id, ...range[p])) as [Promise<Summary>, Promise<Summary>, Promise<Summary>],
       api.payables(business.id, addDays(today, business.payable_alert_days)), api.dueReminders(business.id, today), api.products(business.id),
     ]);
     return { day, month, year: yr, payables, owed, low: products.filter((p) => p.quantity <= p.min_stock && p.min_stock > 0) };
   }, [business.id, today]);
   const series = useData(() => (period === "day" ? api.series(business.id, addDays(today, -13), today, "day") : api.series(business.id, ...range[period], period === "month" ? "day" : "month")), [business.id, today, period]);
 
-  if (!data) return <><Head title="Panel" /><Status error={error} loading onRetry={reload} /></>;
+  if (!data) return <><Head title="Así va tu negocio" /><Status error={error} loading onRetry={reload} /></>;
   const s = data[period];
   const longDate = new Intl.DateTimeFormat("es-VE", { dateStyle: "full", timeZone: "UTC" }).format(new Date(`${today}T00:00:00Z`));
-  const periodText = { day: "hoy", month: "este mes", year: "este año" }[period];
+  const title = { day: "Ventas de hoy", month: `Ventas de ${monthName(Number(today.slice(5, 7)))}`, year: `Ventas de ${year}` }[period];
+  const iva = s.sales_iva - s.purchases_iva;
+  const pending = data.owed.length + data.payables.length;
   return (
     <>
-      <Head title={longDate[0].toUpperCase() + longDate.slice(1)}>
-        <Link className="btn" href="/compras?nuevo=1">Registrar compra</Link><Link className="btn primary" href="/ventas?nuevo=1">Registrar venta</Link>
+      <Head title="Así va tu negocio" text={longDate[0].toUpperCase() + longDate.slice(1)}>
+        <Seg label="Período" value={period} onChange={setPeriod} options={[["day", "Hoy"], ["month", "Mes"], ["year", "Año"]]} />
       </Head>
       {error && <Status error={error} loading={false} onRetry={reload} />}
+      <nav className="quick" aria-label="Acciones rápidas">
+        {QUICK.map(([href, label, tab, icon]) => <Link key={href} href={href} style={{ "--tab": tab } as React.CSSProperties}><Icon name={icon} size={26} />{label}</Link>)}
+      </nav>
       <div className="panel">
-        <div>
-          <Sheet>
-            <div className="scroll">
-              <table className="ledger">
-                <thead><tr><th>Montos en Bs</th>{PERIODS.map(([p, l]) => <th key={p} className="r"><button aria-pressed={p === period} onClick={() => setPeriod(p)}>{l}</button></th>)}</tr></thead>
-                <tbody>
-                  {ROWS.map(([label, get, cls]) => <tr key={label} className={cls}><td>{label}</td>{PERIODS.map(([p]) => <td key={p} className={`r ${p === period ? "on" : ""}`}>{num(get(data[p]))}</td>)}</tr>)}
-                  <tr><td>Cantidad de ventas</td>{PERIODS.map(([p]) => <td key={p} className={`r ${p === period ? "on" : ""}`}>{units(data[p].sales_count)}</td>)}</tr>
-                </tbody>
-              </table>
-            </div>
-            <p className="muted small" style={{ padding: "12px 20px 16px" }}>Elige Hoy, Mes o Año para ver su detalle abajo.</p>
-          </Sheet>
-          <Sheet title={period === "day" ? "Ventas de los últimos 14 días" : period === "month" ? "Ventas por día" : "Ventas por mes"}>
-            <div className="sheet-body">{series.data ? <SalesChart points={series.data} unit={period === "year" ? "month" : "day"} /> : <Status error={series.error} loading onRetry={series.reload} />}</div>
-          </Sheet>
-          <Sheet title={`Cómo se movió el negocio ${periodText}`}>
-            <div className="sheet-body cols">
-              <div><h3>Cobrado por método de pago</h3><Bars empty="Sin cobros en este período." rows={s.by_method.map((m) => ({ label: m.method === "foreign" ? `Moneda extranjera ${m.currency_code}` : METHOD_LABEL[m.method], value: m.amount_base, detail: m.method === "foreign" ? cur(m.amount, m.currency_code) : `${m.count} ${m.count === 1 ? "pago" : "pagos"}` }))} /></div>
-              <div><h3>Más vendidos</h3><Bars empty="Sin ventas en este período." rows={s.top_products.map((p) => ({ label: p.name, value: p.total, detail: `${units(p.quantity)} und.` }))} /></div>
-              <div><h3>Compras por proveedor</h3><Bars empty="Sin compras en este período." rows={s.by_supplier.map((p) => ({ label: p.name, value: p.total }))} /></div>
-              <div><h3>Por reponer</h3>{data.low.length ? data.low.slice(0, 6).map((p) => <div className="row between" key={p.id} style={{ padding: "7px 0" }}><span>{p.name}</span><span className="num">{units(p.quantity)} de {units(p.min_stock)}</span></div>) : <p className="muted">Ningún producto llegó a su stock mínimo.</p>}</div>
-            </div>
-          </Sheet>
-        </div>
-        <section className="reminders" aria-labelledby="rec">
-          <div className="sheet-head"><h2 id="rec">Recordatorios de hoy</h2>{data.owed.length + data.payables.length > 0 && <span className="count">{data.owed.length + data.payables.length}</span>}</div>
-          {!data.owed.length && !data.payables.length && <Empty0 days={business.payable_alert_days} />}
+        <section className="card" aria-label={title}>
+          <div className="row between" style={{ alignItems: "end", gap: "14px 32px" }}>
+            <div><span className="muted strong">{title}</span><div className="big num" style={{ textAlign: "left" }}><small>Bs </small>{num(s.sales_total)}</div><span className="muted">{units(s.sales_count)} {s.sales_count === 1 ? "venta" : "ventas"}, IVA incluido</span></div>
+            <div className="hero-side num" style={{ textAlign: "left" }}><div className="muted">De contado<b style={{ color: "var(--ink)" }}>{num(s.sales_cash)}</b></div><div className="muted">A crédito<b style={{ color: "var(--ink)" }}>{num(s.sales_credit)}</b></div></div>
+          </div>
+          {period === "day" && <h3>Últimos 14 días</h3>}
+          {series.data ? <SalesChart points={series.data} unit={period === "year" ? "month" : "day"} /> : <Status error={series.error} loading onRetry={series.reload} />}
+        </section>
+        <section className="card" aria-labelledby="pendientes">
+          <div><h2 id="pendientes">Pendientes de hoy</h2><p className="muted">{pending ? `Te ${pending === 1 ? "queda 1" : `quedan ${pending}`} por resolver.` : "Todo al día."}</p></div>
+          {!pending && <p className="muted">Aquí verás los cobros que debes recordar por WhatsApp y las facturas que vencen en los próximos {business.payable_alert_days} días.</p>}
           {data.owed.map((r) => (
-            <div className="reminder" key={r.id}>
-              <span>Cobrar a <b>{r.customer_name}</b></span>
-              <span className="row between"><span className="num strong">{bs(r.balance)}</span>{r.due_date && <span className={`small ${r.due_date < today ? "bad" : "muted"}`}>{dueLabel(r.due_date, today)}</span>}</span>
+            <div className="todo" key={r.id}>
+              <div className="todo-top"><div><b>Cobrar a {r.customer_name}</b>{r.due_date && <div className={`small ${r.due_date < today ? "bad" : "muted"}`}>{dueLabel(r.due_date, today)}</div>}</div><b className="num">{bs(r.balance)}</b></div>
               <SendReminder item={r} onSent={reload} />
             </div>
           ))}
           {data.payables.map((p) => (
-            <div className="reminder" key={p.id}>
-              <span>Pagar a <b>{p.supplier_name}</b></span>
-              <span className="row between"><span className="num strong">{cur(p.balance, p.currency_code)}</span><span className={`small ${p.due_date <= today ? "bad" : "muted"}`} title={date(p.due_date)}>{dueLabel(p.due_date, today)}</span></span>
-              <Link href={`/compras?ver=${p.id}`} className="small">Ver datos y pagar</Link>
+            <div className="todo pay-to" key={p.id}>
+              <div className="todo-top"><div><b>Pagar a {p.supplier_name}</b><div className={`small ${p.due_date <= today ? "bad" : "muted"}`} title={date(p.due_date)}>{dueLabel(p.due_date, today)}</div></div><b className="num">{cur(p.balance, p.currency_code)}</b></div>
+              <Link href={`/compras?ver=${p.id}`} className="btn sm">Ver datos y pagar</Link>
             </div>
           ))}
+        </section>
+      </div>
+      <section className="stats" aria-label="Dinero del período">
+        <div>Dinero cobrado<b>{num(s.collected)}</b></div>
+        <div>Compras<b>{num(s.purchases_total)}</b></div>
+        <div>Pagado a proveedores<b>{num(s.paid_out)}</b></div>
+        <div>Ganancia bruta sin IVA<b className={s.gross_profit >= 0 ? "good" : "bad"}>{num(s.gross_profit)}</b></div>
+        <div>{iva >= 0 ? "IVA por pagar" : "IVA a tu favor"}<b>{num(Math.abs(iva))}</b></div>
+      </section>
+      <div className="cols">
+        <section className="card"><h2>Cómo te pagaron</h2><Bars empty="Sin cobros en este período." rows={s.by_method.map((m) => ({ label: m.method === "foreign" ? `Moneda extranjera ${m.currency_code}` : METHOD_LABEL[m.method], value: m.amount_base, detail: m.method === "foreign" ? cur(m.amount, m.currency_code) : `${m.count} ${m.count === 1 ? "pago" : "pagos"}` }))} /></section>
+        <section className="card"><h2>Lo más vendido</h2><Bars empty="Sin ventas en este período." rows={s.top_products.map((p) => ({ label: p.name, value: p.total, detail: `${units(p.quantity)} und.` }))} /></section>
+        <section className="card"><h2>Compras por proveedor</h2><Bars empty="Sin compras en este período." rows={s.by_supplier.map((p) => ({ label: p.name, value: p.total }))} /></section>
+        <section className="card">
+          <div className="row between"><h2>Por reponer</h2><Link href="/inventario" className="link">Ver inventario</Link></div>
+          {data.low.length ? data.low.slice(0, 5).map((p) => <div className="low" key={p.id}><div><div className="strong">{p.name}</div><div className="small muted">Mínimo: {units(p.min_stock)}</div></div><b>Quedan {units(p.quantity)}</b></div>) : <p className="muted">Ningún producto llegó a su stock mínimo.</p>}
         </section>
       </div>
     </>
   );
 }
-const Empty0 = ({ days }: { days: number }) => <p className="empty">Nada pendiente. Aquí verás los cobros que debes recordar por WhatsApp y las facturas que vencen en los próximos {days} días.</p>;

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useApp } from "@/components/app-context";
 import { ContactForm } from "@/components/contact-form";
-import { AuditLine, Empty, Field, FormModal, Head, Modal, Num, Picker, Seg, Sheet, Status, useData, useMore, useSubmit } from "@/components/ui";
+import { AuditLine, Empty, Field, FormModal, Head, Hero, Modal, Num, Picker, Seg, Sheet, Status, useData, useMore, useSubmit } from "@/components/ui";
 import { useQueryFlag } from "@/components/use-query-flag";
 import { api, INVOICE_ACCEPT, invoiceError } from "@/lib/api";
 import { addDays, bs, cur, date, downloadCsv, dueLabel, METHOD_LABEL, monthRange, num, round2, searchable, units } from "@/lib/format";
@@ -30,17 +30,13 @@ export default function Compras() {
   };
   const open = rows.find((p) => p.id === openId) ?? data?.find((p) => p.id === openId);
   const soon = addDays(today, business.payable_alert_days);
-  const badge = (p: Purchase) => p.voided ? <span className="tag bad">Anulada</span> : p.balance <= 0 ? <span className="tag good">Pagada</span>
+  const badge = (p: Purchase) => p.voided ? <span className="tag">Anulada</span> : p.balance <= 0 ? <span className="tag good">Pagada</span>
     : <span className={`tag ${p.due_date <= today ? "bad" : p.due_date <= soon ? "warn" : ""}`}>{dueLabel(p.due_date, today)}</span>;
   return (
     <>
       <Head title="Compras"><button className="btn primary" onClick={() => setCreating(true)}>Registrar compra</button></Head>
-      <Sheet copy={COPY}>
-        {view === "open" && data && data.length > 0 && <div className="sheet-head row" style={{ gap: 40, justifyContent: "start", paddingBottom: 4 }}>
-          <div><span className="muted">Vencido o vence hoy</span><h2 className="num" style={{ textAlign: "left" }}>{owed((p) => p.due_date <= today)}</h2></div>
-          <div><span className="muted">Próximos {business.payable_alert_days} días</span><h2 className="num" style={{ textAlign: "left" }}>{owed((p) => p.due_date > today && p.due_date <= soon)}</h2></div>
-          <div><span className="muted">Total por pagar</span><h2 className="num" style={{ textAlign: "left" }}>{owed(() => true)}</h2></div>
-        </div>}
+      {view === "open" && data && data.length > 0 && <Hero copy={COPY} label="Total por pagar" unit={null} value={owed(() => true)} stats={[["Vencido o vence hoy", owed((p) => p.due_date <= today), data.some((p) => p.due_date <= today) ? "bad" : undefined], [`Próximos ${business.payable_alert_days} días`, owed((p) => p.due_date > today && p.due_date <= soon)]]} />}
+      <Sheet>
         <div className="sheet-head">
           <div className="filters">
             <Seg label="Vista" value={view} onChange={setView} options={[["open", "Por pagar"], ["all", "Todas"]]} />

@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Logo } from "@/components/icons";
 import { Field, useSubmit } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 
@@ -49,13 +50,13 @@ export default function Login() {
   return (
     <div className="auth">
       <form className="auth-card" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <div className="wordmark">Gesti</div>
+        <div className="brand"><Logo size={48} /><div><b>Gesti</b></div></div>
         <h2>{TEXT[mode][0]}</h2>
         {mode !== "reset" && <Field label="Correo"><input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>}
         {mode !== "forgot" && <Field label="Contraseña" hint={mode === "in" ? undefined : "Mínimo 8 caracteres."}><input type="password" required minLength={mode === "in" ? undefined : 8} autoComplete={mode === "in" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} /></Field>}
         {error && <div className="notice bad" role="alert">{error}</div>}
         {info && <div className="notice good" role="status">{info}</div>}
-        <button className="btn primary" disabled={busy}>{TEXT[mode][1]}</button>
+        <button className="btn primary big" disabled={busy}>{TEXT[mode][1]}</button>
         <div className="row between small">
           {mode === "in" ? <><button type="button" className="link" onClick={() => go("up")}>Crear una cuenta</button><button type="button" className="link" onClick={() => go("forgot")}>Olvidé mi contraseña</button></>
             : <button type="button" className="link" onClick={() => go("in")}>Ya tengo cuenta</button>}
