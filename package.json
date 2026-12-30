@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test:db": "bash scripts/test-db.sh"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.2",
