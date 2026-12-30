@@ -9,6 +9,7 @@ import type { Business, Currency, Member } from "@/lib/types";
 import { AppContext } from "./app-context";
 import { Icon, Logo, type IconName } from "./icons";
 import { RatesModal } from "./rates";
+import { ThemeSwitch } from "./theme";
 import { Field, useSubmit } from "./ui";
 
 const NAV: [string, string, string, IconName][] = [
@@ -87,6 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {currencies.map((c) => <div key={c.id}><span>{c.code}</span><b>{c.rate ? `Bs ${num(c.rate)}` : "Sin tasa"}</b></div>)}
             <button className="btn sm" onClick={() => setRates(true)}>Actualizar tasas</button>
           </div>
+          <ThemeSwitch />
           <button className="link out" onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
         </aside>
         <main>{children}</main>

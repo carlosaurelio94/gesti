@@ -21,8 +21,8 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
 export function Logo({ size = 40 }: { size?: number }) {
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 32 32">
-      <rect x="9" y="9" width="21" height="21" rx="4" fill="#ffc9da" /><rect x="5.5" y="5.5" width="21" height="21" rx="4" fill="#ffe48a" /><rect x="2" y="2" width="21" height="21" rx="4" fill="#14213a" />
-      <path fill="none" stroke="#fff" strokeWidth="3" d="M17 8.5A5.5 5.5 0 1 0 18 13h-5" />
+      <rect x="9" y="9" width="21" height="21" rx="4" fill="#ffc9da" /><rect x="5.5" y="5.5" width="21" height="21" rx="4" fill="#ffe48a" /><rect x="2" y="2" width="21" height="21" rx="4" fill="var(--logo)" />
+      <path fill="none" stroke="var(--logo-ink)" strokeWidth="3" d="M17 8.5A5.5 5.5 0 1 0 18 13h-5" />
     </svg>
   );
 }
